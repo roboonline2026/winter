@@ -1,0 +1,45 @@
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { ArrowRight, Axis3d, Blocks, Brush, Bug, Check, ClipboardList, Coffee, Dices, Film, Flag, Gamepad2, Heart, Image, Keyboard, Layers, ListOrdered, Lock, type LucideIcon, Plug, Radio, Shapes, Smile, Split, Star, Volume2, WandSparkles, Zap } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useApp, useHero } from '@/app/store'
+import { db } from '@/app/db'
+import { achievements, countLevels } from '@/content/achievements'
+import { type Activity, days, plans } from '@/content/days'
+import { currentActivity, currentDay, currentRoute, isDone, nextDay, overall, targetOf } from '@/content/progress'
+import { Bar, Gems, HeroImage, Pic } from '@/components/ui'
+import { WinterCity } from '@/components/scenery'
+
+export const icons: Record<Activity['icon'], LucideIcon> = { radio: Radio, gamepad: Gamepad2, shapes: Shapes, brush: Brush, smile: Smile, coffee: Coffee, list: ListOrdered, blocks: Blocks, flag: Flag, image: Image, axes: Axis3d, keyboard: Keyboard, film: Film, wand: WandSparkles, zap: Zap, heart: Heart, dice: Dices, split: Split, plan: ClipboardList, layers: Layers, sound: Volume2, bug: Bug, plug: Plug }
+export const totalStars = (s: { levels: Record<number, { stars: number }> }) => Object.values(s.levels).reduce((a, l) => a + l.stars, 0)
+
+export function Home() {
+  const s = useApp(), { hero } = useHero(), [count, setCount] = useState(0)
+  useEffect(() => { db.list().then((p) => setCount(p.length)).catch(() => setCount(0)) }, [])
+  const n = currentDay(s), d = days[n - 1], plan = plans[n], p = overall(s, n), a = currentActivity(s, n), done = plan.filter((x) => isDone(s, x.id)).length, more = nextDay(s)
+  return <div className="pb-28"><section className="relative overflow-hidden bg-navy lg:rounded-bl-[36px]"><WinterCity lit={p} className="absolute inset-0 h-full w-full" /><i className="scrim" />
+    <div className="relative mx-auto flex min-h-[430px] max-w-[1180px] flex-col justify-start gap-5 px-5 pb-56 pt-8 text-white sm:px-9 sm:pb-48"><div className="max-w-xl"><h1 className="text-4xl sm:text-5xl">Сәлем, {s.profile?.nickname}!</h1><p className="mt-3 text-lg font-bold text-[#dbe5ff]">{p >= 1 ? 'Қарлыкенттің барлық терезесі жанып тұр. Сен мұны істедің!' : p > 0 ? 'Әр орындалған тапсырма қаланың бірнеше терезесін жағады.' : n === 1 ? 'Қарлыкент қараңғы. Бірінші тапсырмадан баста.' : `${n}-күн басталды. Бірінші тапсырмадан баста.`}</p>
+      <div className="mt-5 flex flex-wrap gap-3">{!a && more && <Link to={`/day/${more}`} className="btn btn-lamp !min-h-14 !px-7 text-lg" data-testid="next-day">{more}-күнді бастау<ArrowRight /></Link>}<Link to={currentRoute(s)} className={`btn !min-h-14 !px-7 text-lg ${!a && more ? 'bg-white/20 text-white hover:bg-white/30' : 'btn-lamp'}`} data-testid="continue">{a ? (p > 0 || done ? `Жалғастыру: ${a.title}` : `Бастау: ${a.title}`) : 'Күн нәтижесін көру'}{(a || !more) && <ArrowRight />}</Link></div></div></div>
+    {hero.ready && <HeroImage className="absolute bottom-3 right-[8%] h-36 w-36 sm:h-52 sm:w-52" />}</section>
+    <div className="page !pb-0"><div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <section><div className="mb-4 flex items-baseline justify-between gap-3"><h2 className="text-2xl">{n}-күн: {d.title}</h2><Link to="/map" className="font-extrabold text-royal">Бес күн</Link></div><ActivityList day={n} /></section>
+      <aside className="grid gap-5"><div className="rounded-[26px] bg-ice p-5"><div className="mb-2 flex justify-between font-extrabold"><span>Бүгінгі жол</span><span className="tabular-nums">{Math.round(p * 100)}%</span></div><Bar value={p} label="Бүгінгі жол" color="bg-good" /><dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">{([['Кристалл', <Gems key="g" n={s.crystals} />], ['Жұлдыз', <span key="s" className="inline-flex items-center gap-1.5"><Star size={19} className="fill-lamp text-[#d99f12]" />{totalStars(s)}</span>], ['Деңгей', `${countLevels(s)} / ${targetOf(s)}`], ['Тапсырма', `${done} / ${plan.length}`], ['Тәжірибе ұпайы', s.xp], ['Сақталған жоба', count]] as const).map(([k, v]) => <div key={k}><dt className="text-sm font-bold text-mute">{k}</dt><dd className="text-2xl font-extrabold tabular-nums">{v}</dd></div>)}</dl></div>
+        <Link to="/sprite" className="flex items-center gap-4 rounded-[26px] bg-ice p-5 hover:bg-[#e2eafb]">{hero.ready ? <HeroImage className="h-24 w-24 shrink-0" /> : <Brush className="shrink-0 text-royal" size={44} />}<span><b className="block text-xl">{hero.ready ? hero.name : 'Кейіпкерің әлі жоқ'}</b><span className="text-mute">{hero.ready ? `${hero.personality} · ${hero.power}` : 'Оны өзің саласың'}</span></span></Link>
+        <Link to="/achievements" className="flex items-center justify-between rounded-[26px] bg-ice p-5 hover:bg-[#e2eafb]"><b className="text-lg">Жетістіктер</b><b className="tabular-nums text-royal">{Object.keys(s.badges).length} / {achievements.length}</b></Link></aside></div></div></div>
+}
+export function ActivityList({ day }: { day: number }) {
+  const s = useApp(), cur = currentActivity(s, day)?.id
+  return <ol className="grid gap-2.5">{plans[day].map((a) => { const I = icons[a.icon], ok = isDone(s, a.id), now = a.id === cur, st = s.activities[a.id]; return <li key={a.id}><Link to={a.to} className={`flex min-h-[76px] items-center gap-4 rounded-[22px] border-[3px] px-4 py-3 ${now ? 'border-lamp bg-[#fffaf0]' : 'border-transparent bg-ice hover:bg-[#e2eafb]'}`}>
+    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white ${ok ? 'bg-good' : 'bg-royal'}`}>{ok ? <Check strokeWidth={3.4} /> : <I />}</span><span className="min-w-0 flex-1"><b className="block text-lg leading-tight">{a.title}</b><span className="text-[15px] text-mute">{a.id === 'levels' ? `${countLevels(s)} деңгей өтілді, мақсат – ${targetOf(s)}` : st?.doneSteps.length && !ok ? `${st.doneSteps.length} қадам орындалды` : a.text}</span></span><span className="shrink-0 text-right text-sm font-bold tabular-nums text-mute">{a.time}<br />{a.minutes} мин</span></Link></li> })}</ol>
+}
+export function Roadmap() {
+  const s = useApp()
+  return <div className="page"><h1 className="text-4xl">Бес күндік саяхат</h1><p className="mt-2 text-lg text-mute">Бір кейіпкер, бес күн. Төрт күн ойын жасайсың, бесінші күні нағыз құрылғы жинап көресің.</p>
+    <ol className="mt-8 grid gap-5">{days.map((d) => <li key={d.id}><article className="grid items-center overflow-hidden rounded-[28px] text-white sm:grid-cols-[minmax(0,1fr)_230px]" style={{ background: d.color }}><div className="p-6 sm:p-8"><div className="flex flex-wrap items-center gap-3"><b className="text-lg">{d.id}-күн</b>{!d.ready && <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-extrabold text-navy"><Lock size={15} />Жақында ашылады</span>}</div><h2 className="mt-1 text-3xl">{d.title}</h2><p className="mt-2 text-lg">{d.text}</p>
+      {d.ready && <div className="mt-4 max-w-md"><Bar value={overall(s, d.id)} label={`${d.id}-күн барысы`} color="bg-lamp" /></div>}<Link to={`/day/${d.id}`} className={`btn mt-5 ${d.ready ? 'btn-lamp' : 'bg-white/20 text-white hover:bg-white/30'}`}>{d.ready ? 'Күнді ашу' : 'Не болатынын көру'}<ArrowRight size={20} /></Link></div><Pic id={d.pic} className="mx-auto hidden w-52 sm:block" /></article></li>)}</ol></div>
+}
+export function DayPage() {
+  const { n } = useParams(), d = days.find((x) => x.id === +(n ?? 0)), { hero } = useHero(), s = useApp()
+  if (!d) return <Navigate to="/map" replace />
+  return <div className="page"><header className="grid items-center overflow-hidden rounded-[28px] text-white sm:grid-cols-[minmax(0,1fr)_220px]" style={{ background: d.color }}><div className="p-6 sm:p-9"><b className="text-lg">{d.id}-күн</b><h1 className="text-4xl">{d.title}</h1><p className="mt-2 text-lg">{d.text}</p><p className="mt-4 font-bold">Күн соңында: {d.make.toLowerCase()}</p></div>{hero.ready ? <HeroImage className="mx-auto hidden h-48 w-48 sm:block" /> : <Pic id={d.pic} className="mx-auto hidden w-48 sm:block" />}</header>
+    {d.ready ? <div className="mt-7">{d.id > 1 && d.id < 5 && !hero.ready && <p className="mb-5 flex flex-wrap items-center gap-3 rounded-[22px] bg-warn-soft p-4 text-lg font-bold">Бұл күні өз кейіпкерің керек болады. Оны 1-күні саласың.<Link to="/sprite" className="btn btn-primary">Кейіпкер салу</Link></p>}<h2 className="mb-4 text-2xl">Күн жоспары</h2><ActivityList day={d.id} />{overall(s, d.id) > 0 && <Link to={`/results/${d.id}`} className="btn btn-soft mt-5">Күн нәтижесі<ArrowRight size={20} /></Link>}</div> : <div className="mt-7 rounded-[28px] bg-ice p-6 sm:p-8"><h2 className="flex items-center gap-2 text-2xl"><Lock />Бұл күн әлі дайындалып жатыр</h2><p className="mt-2 text-lg text-mute">Сабақтары жақында қосылады. Осы күні мыналарды үйренесің:</p><ul className="mt-5 grid gap-2.5 sm:grid-cols-2">{d.topics.map((t) => <li key={t} className="rounded-2xl bg-white px-4 py-3 font-bold">{t}</li>)}</ul><Link to="/day/1" className="btn btn-primary mt-6">1-күнге оралу</Link></div>}</div>
+}
